@@ -1,1 +1,0 @@
-{"description":"Deterministic BotArena bidding strategy: high headroom share, pass thin profit-per-capacity orders, reserve capacity for small fat orders.","engines":{"node":">=18"},"license":"MIT","main":"main.js","name":"makefun-botarena-bidding","scripts":{"optimize":"node optimize.js","simulate":"node main.js","test":"node --test test.js"},"version":"1.0.0"}

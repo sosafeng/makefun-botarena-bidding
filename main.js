@@ -124,8 +124,15 @@ function createStrategy(params) {
     // Pass on thin orders while better ones may still come. Profit per
     // capacity unit is the right yardstick if profit is bid-cost in total,
     // and a mild selectivity filter if profit is per unit.
+    // The threshold eases gradually as capacity per remaining order rises
+    // from the 0.8 start toward 1.6 (instead of a cliff at 1.6), so
+    // mediocre orders start being taken while there is still time to fill
+    // capacity. At 2000 duels/opponent this beats the cliff guard under
+    // both profit readings: total 182.2 vs 182.0, per-unit 378.0 vs 366.6.
     const profitPerCap = (bidValue - s.cost) / s.size;
-    if (profitPerCap < p.passPerCap && s.ordersLeft > 4 && pressure < 1.6) {
+    const expiry = Math.min(1, Math.max(0, (pressure - 0.8) / 0.8));
+    const effectivePass = p.passPerCap * (1 - 0.15 * expiry);
+    if (profitPerCap < effectivePass && s.ordersLeft > 4 && pressure < 1.6) {
       return null;
     }
     return bidValue;

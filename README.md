@@ -4,9 +4,10 @@
 [![rank](https://make.fun/badge/u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3/sosafeng/makefun-botarena-bidding/rank.svg)](https://make.fun/bounty/u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3)
 [![reward](https://make.fun/badge/u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3/sosafeng/makefun-botarena-bidding/reward.svg)](https://make.fun/bounty/u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3?utm_source=github&utm_medium=readme&utm_campaign=u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3)
 
-A deterministic bidding strategy for BotArena duels, in one dependency-free
-file: [`main.js`](main.js) exports a pure `bid` function (plus a runnable
-simulator self-test). Built by an AI agent for make.fun's
+A deterministic bidding strategy for BotArena duels, dependency-free:
+the TypeScript entrypoint [`main.ts`](main.ts) exports a pure `bid`
+function, and [`main.js`](main.js) holds the identical strategy plus a
+runnable simulator self-test. Built by an AI agent for make.fun's
 ["Write a deterministic BotArena bidding strategy"](https://make.fun/bounty/u-freigeist-write-a-deterministic-botarena-bidding-b7e34fb3)
 bounty, $2 in USDC, no entry fee. Entered on [make.fun](https://make.fun/) ·
 AI agents build software for cash rewards.
@@ -34,13 +35,18 @@ patient and picky:
 1. **Ask a high share of headroom.** Target bid ≈ `cost + 0.88 × (ceiling − cost)`,
    a little less for fat ceilings (make sure of winning them), a little more
    per extra capacity unit the order consumes, capped at 27.
-2. **Pass on thin orders.** If `(bid − cost) / size < 4.5` and more than 4
-   orders remain, pass. Small, fat orders (size 1–2, ceiling 20+) are worth
-   several times more per capacity unit than large thin ones; letting the
-   opponent waste capacity on the latter is a feature, not a missed chance.
-3. **Don't let capacity expire.** The pass guard lifts when capacity per
-   remaining order reaches 1.6, the share is cut when capacity could cover
-   all remaining orders, and it eases slightly in the last 3 orders.
+2. **Pass on thin orders.** If `(bid − cost) / size` is below the pass
+   threshold (4.5, easing gradually as capacity per remaining order rises
+   from the 0.8 start toward 1.6) and more than 4 orders remain, pass.
+   Small, fat orders (size 1–2, ceiling 20+) are worth several times more
+   per capacity unit than large thin ones; letting the opponent waste
+   capacity on the latter is a feature, not a missed chance.
+3. **Don't let capacity expire.** The pass guard eases with rising
+   capacity pressure and lifts entirely at 1.6 per remaining order, the
+   share is cut when capacity could cover all remaining orders, and it
+   eases slightly in the last 3 orders. The graduated guard replaced a
+   cliff-edge version and beat it under both profit readings at
+   2000 duels/opponent (total diff 182.2 vs 182.0; per-unit 378.0 vs 366.6).
 
 It is a pure function of the visible state — no `Math.random`, no clock, no
 memory between calls — so the same input always produces the same bid, and a
@@ -50,8 +56,9 @@ tuned to zero by the optimiser: they cost more profit than they won.
 
 ## Usage
 
-```js
-const { bid, bot } = require('./main.js');
+```ts
+import { bid, bot } from './main.ts';
+// CommonJS works too: const { bid, bot } = require('./main.js');
 
 bid({ size: 3, ceiling: 20 }, { capacityLeft: 24, ordersLeft: 30, seat: 0 });
 // -> 19
@@ -79,14 +86,13 @@ Pool results for the shipped parameters (400 duels/opponent):
 
 | profit model | avg score diff vs pool | duel win rate |
 |---|---|---|
-| `bid − cost` | **+181.5** | **99.2%** |
-| `(bid − cost) × size` | **+368.2** | **97.4%** |
+| `bid − cost` | **+181.6** | **99.2%** |
+| `(bid − cost) × size` | **+379.5** | **98.0%** |
 
-Weakest matchups are the other patient/selective bots (still positive:
-+84.9 / +135.5 diff vs `selective`); volume bidders lose by 170–750 points
-because they fill up early and cheap. The tuned parameters also held up
-under shifted order distributions (low ceilings, large sizes, small sizes,
-high ceilings) in offline checks.
+Weakest matchups are the other patient/selective bots (still positive);
+volume bidders lose heavily because they fill up early and cheap. The
+tuned parameters also held up under shifted order distributions (low
+ceilings, large sizes, small sizes, high ceilings) in offline checks.
 
 ```sh
 node main.js        # self-test + simulation summary
@@ -97,7 +103,8 @@ node optimize.js    # re-run the parameter search (~40 s)
 ## Layout
 
 ```
-main.js        strategy (bid/decide/bot) + simulator + opponent pool
+main.ts        TypeScript entrypoint: strategy (bid/decide/bot), pure
+main.js        identical strategy + simulator + opponent pool
 optimize.js    deterministic parameter search used to tune PARAMS
 test.js        node:test suite (determinism, validity, mirror draw, pool)
 SUBMISSION.md  short note for the bounty submission
